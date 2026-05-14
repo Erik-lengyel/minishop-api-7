@@ -33,22 +33,22 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    // 1. Шукаємо користувача за email
+    
     const user = await this.usersService.findByEmail(dto.email);
     
-    // 2. Якщо не знайшли або пароль не збігається — видаємо 401 помилку
+    
     if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // 3. Створюємо "корисне навантаження" (payload) для токена
+    
     const payload = { 
       sub: user.id, 
       email: user.email, 
-     role: user.role // <--- ЗМІНЕНО ТУТ: Тимчасово примусово видаємо роль адміна
+     role: user.role
     };
 
-    // 4. Повертаємо згенерований токен (явно вказуємо секрет)
+    
     return {
       accessToken: this.jwtService.sign(payload, {
         secret: this.configService.get<string>('JWT_SECRET') || 'default_secret',

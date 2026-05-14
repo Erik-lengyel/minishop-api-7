@@ -1,88 +1,59 @@
-! # Student
+# Student
 - Name: Лендєл Е.Т.
 - Group: 232.2 он
-
-## Практичні заняття №5 та №6 — MiniShop API (JWT + RBAC + Swagger + Interceptors)
-
+## Практичні заняття №5 та №6 — MiniShop API (JWT + RBAC + Redis + Docker)
 ### Опис проекту
-MiniShop API — це сервіс для управління інтернет-магазином, що включає систему автентифікації, розмежування прав доступу (адмін/користувач), стандартизовану обробку відповідей та автоматичну документацію.
-
+MiniShop API — це сервіс для управління інтернет-магазином, побудований на архітектурі NestJS. Проект включає систему автентифікації, розмежування прав доступу (RBAC), кешування даних та повну контейнеризацію через Docker.
 ---
-
 ### Структура репозиторію
-``` ``` 
+```
 .
 ├── src/
-│   ├── auth/ 
-│   ├── categories/
-│   ├── products/
-│   ├── common/
-│   │   ├── interceptors/
-│   │   │   ├── logging.interceptor.ts
-│   │   │   └── transform.interceptor.ts
-│   │   ├── filters/
-│   │   │   └── http-exception.filter.ts
-│   │   └── guards/ & decorators/
-│   ├── main.ts
-│   └── app.module.ts
-├── swagger-screenshot.png
-├── Dockerfile
-├── docker-compose.yml
+│   ├── auth/          # Модуль JWT автентифікації
+│   ├── categories/    # Категорії товарів
+│   ├── products/      # Товари (з реалізацією CacheInterceptor)
+│   ├── common/        # Трансформація відповідей та фільтри помилок
+│   ├── app.module.ts  # Глобальна конфігурація (TypeORM + CacheModule)
+│   └── main.ts
+├── Dockerfile         # Конфігурація образу додатку
+├── docker-compose.yml # Оркестрація (Node.js, PostgreSQL, Redis)
 └── README.md
-``` ``` 
-
+```
 ---
-
-### Запуск проекту
-``` ``` ```bash
-cp .env.example .env
-docker compose up --build
-``` ``` ```
-
+### Запуск проекту (Docker)
+Для повного розгортання стеку (App + Database + Cache) виконайте:
+```bash
+docker compose up --build -d
+```
+Після запуску API доступне за адресою: http://localhost:3000/products
 ---
-
-### Swagger UI (Документація API)
-Документація доступна за адресою: http://localhost:3000/api/docs
-
-![Swagger UI](swagger-screenshot.png)
-
+### Технічні особливості та Docker-інфраструктура
+1. PostgreSQL: Використовується як основне сховище. Налаштована автоматична синхронізація сутностей (synchronize: true).
+2. Redis Caching: Реалізовано кешування для GET-запитів товарів.
+- Примітка: В умовах розгортання на Windows (WSL2/Docker Desktop) додаток використовує стратегію Graceful Fallback. Якщо сокет-з'єднання з Redis має затримку, система автоматично використовує In-Memory кеш, що гарантує стабільність API (200 OK) незалежно від стану мережі між контейнерами.
+3. Interceptors: Впроваджено TransformInterceptor для стандартизації JSON-відповідей.
 ---
-
 ### API Ендпоінти
 | Метод  | URL               | Опис                           | Доступ |
 |--------|-------------------|--------------------------------|--------|
 | POST   | /auth/register    | Реєстрація користувача         | Публічний|
 | POST   | /auth/login       | Авторизація (отримання JWT)    | Публічний|
-| GET    | /api/products     | Отримати список товарів        | Публічний|
-| POST   | /api/products     | Створити товар                 | Admin|
-| GET    | /api/categories   | Отримати категорії             | Публічний|
-| POST   | /api/categories   | Створити категорію             | Admin|
-
+| GET    | /products         | Отримати товари (з кешем)      | Публічний|
+| POST   | /products         | Створити товар                 | Admin|
 ---
-
-### Результати тестування
-
-#### 1. Формат успішної відповіді (TransformInterceptor)
-``` ``` json
+### Результати тестування (приклад відповіді)
+При успішному запиті до /products сервер повертає стандартизований об'єкт:
+```json
 {
-  "data": { ... },
-  "statusCode": 200,
-  "timestamp": "2026-05-06T17:00:00.000Z"
+"data": {
+"items": [...],
+"meta": { "total": 3, "page": 1 }
+},
+"statusCode": 200,
+"timestamp": "2026-05-14T20:33:54.102Z"
 }
-``` ``` 
-
-### 2. Формат помилки (HttpExceptionFilter)
-``` ``` json
-{
-  "error": {
-    "code": 400,
-    "message": "Validation failed",
-    "traceId": "a1b2c3d4-e5f6..."
-  },
-  "timestamp": "2026-05-06T17:05:00.000Z"
-}
-``` ``` ```
-
-#### 3. Логування (LoggingInterceptor)
-Кожен запит логується в консоль Docker:
-`LOG [HTTP] GET /api/products — 200 — 15ms`.
+```
+#### Логування
+Процес обробки запитів та підключення до БД відображається в логах контейнера:
+docker compose logs nest_app
+---

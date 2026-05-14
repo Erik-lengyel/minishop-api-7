@@ -1,17 +1,18 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Product } from './product.entity';
+import { CacheModule } from '@nestjs/cache-manager';
 import { ProductsService } from './products.service';
 import { ProductsController } from './products.controller';
-import { AuthModule } from '../auth/auth.module';
+import { Product } from './product.entity';
+import { Category } from './category.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Product]),
-    AuthModule, // Це потрібно для роботи RolesGuard
+    TypeOrmModule.forFeature([Product, Category]),
+    CacheModule.register()
   ],
   controllers: [ProductsController],
   providers: [ProductsService],
-  exports: [ProductsService],
+  exports: [ProductsService] // Це важливо, щоб інші модулі його бачили
 })
 export class ProductsModule {}

@@ -3,42 +3,44 @@ import {
   Get, 
   Post, 
   Body, 
-  UseGuards 
+  Patch, 
+  Param, 
+  Delete, 
+  Query, 
+  UseInterceptors 
 } from '@nestjs/common';
-import { 
-  ApiTags, 
-  ApiOperation, 
-  ApiResponse, 
-  ApiBearerAuth 
-} from '@nestjs/swagger';
-
+import { CacheInterceptor, CacheKey, CacheTTL } from '@nestjs/cache-manager';
 import { ProductsService } from './products.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-// ВИПРАВЛЕНІ ШЛЯХИ ЗГІДНО ТВОЄЇ СТРУКТУРИ:
-import { RolesGuard } from '../common/enums/guards/roles.guard';
-import { Roles } from '../common/enums/decorators/roles.decorator';
-import { Role } from '../common/enums/role.enum';
 
-@ApiTags('Products')
-@Controller('api/products')
+@UseInterceptors(CacheInterceptor) // Вмикаємо кешування для всіх GET-запитів
+@Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
-  @Get()
-  @ApiOperation({ summary: 'Отримати список всіх товарів' })
-  @ApiResponse({ status: 200, description: 'Успішне отримання списку' })
-  findAll() {
-    return this.productsService.findAll();
+  @Post()
+  create(@Body() createProductDto: any) {
+    return this.productsService.create(createProductDto);
   }
 
-  @Post()
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Створити новий товар (Тільки для адміна)' })
-  @ApiResponse({ status: 201, description: 'Товар успішно створено' })
-  create(@Body() createProductDto: CreateProductDto) {
-    return this.productsService.create(createProductDto);
+  @Get()
+  @CacheKey('products_list') // Назва ключа, який ми будемо шукати в Redis
+  @CacheTTL(60)
+  findAll(@Query() query: any) {
+    return this.productsService.findAll(query);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.productsService.findOne(+id);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() updateProductDto: any) {
+    return this.productsService.update(+id, updateProductDto);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.productsService.remove(+id);
   }
 }

@@ -1,26 +1,46 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuthModule } from './auth/auth.module';
+import { CacheModule } from '@nestjs/cache-manager';
+import { redisStore } from 'cache-manager-redis-yet';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { ProductsModule } from './products/products.module';
 import { UsersModule } from './users/users.module';
-import { ProductsModule } from './products/products.module'; // 1. Імпортуємо модуль
-import { User } from './users/user.entity';
-import { Product } from './products/product.entity'; // 2. Імпортуємо сутність
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+
+    // КОД КЕШУВАННЯ
+    CacheModule.registerAsync({
+      isGlobal: true,
+      useFactory: async () => ({
+        store: await redisStore({
+          url: 'redis://redis:6379',
+          ttl: 60,
+        }),
+      }),
+    }),
+
+    // КОД БАЗИ ДАНИХ
     TypeOrmModule.forRoot({
       type: 'postgres',
-      host: process.env.DB_HOST || 'localhost',
-      port: parseInt(process.env.DB_PORT || '5432'),
-      username: process.env.DB_USERNAME || 'nestuser',
-      password: process.env.DB_PASSWORD || 'nestpass',
-      database: process.env.DB_DATABASE || 'nestdb',
-      entities: [User, Product], // 3. Додай Product сюди
-      synchronize: true, // Це створить таблицю автоматично
+      host: 'postgres',
+      port: 5432,
+      username: 'nestuser',
+      password: 'nestpass',
+      database: 'nestdb',
+      autoLoadEntities: true,
+      synchronize: true, 
     }),
-    AuthModule,
+
+    ProductsModule,
     UsersModule,
-    ProductsModule, // 4. Додай модуль сюди
+    AuthModule,
   ],
+  controllers: [AppController],
+  providers: [AppService],
 })
 export class AppModule {}
